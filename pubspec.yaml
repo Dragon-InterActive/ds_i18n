@@ -2,7 +2,7 @@ name: ds_i18n
 description: >-
   Lightweight, JSON-based localization for Flutter. Drop translation files into
   assets/i18n/, call I18n.t('key'), switch languages at runtime. No codegen.
-version: 0.1.0
+version: 0.2.0
 homepage: https://github.com/Dragon-InterActive/ds_i18n
 repository: https://github.com/Dragon-InterActive/ds_i18n
 issue_tracker: https://github.com/Dragon-InterActive/ds_i18n/issues
@@ -26,6 +26,6 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
 
 flutter:

@@ -58,23 +58,34 @@ void main(List<String> args) {
   };
 
   var created = 0;
+  var overwritten = 0;
   var skipped = 0;
   files.forEach((path, content) {
     final file = File(path);
     final existedBefore = file.existsSync();
     if (existedBefore && !force) {
-      stdout.writeln('  skipped  $path (already exists)');
+      stdout.writeln('  skipped      $path (already exists)');
       skipped++;
     } else {
       file.writeAsStringSync('$content\n');
-      stdout.writeln('  ${existedBefore ? "wrote  " : "created"}  $path');
-      created++;
+      if (existedBefore) {
+        stdout.writeln('  overwritten  $path');
+        overwritten++;
+      } else {
+        stdout.writeln('  created      $path');
+        created++;
+      }
     }
   });
 
   _checkPubspec();
 
-  stdout.writeln('\nDone. $created written, $skipped skipped.');
+  final summary = [
+    if (created > 0) '$created created',
+    if (overwritten > 0) '$overwritten overwritten',
+    if (skipped > 0) '$skipped skipped',
+  ];
+  stdout.writeln('\nDone.${summary.isEmpty ? '' : ' ${summary.join(', ')}.'}');
   if (skipped > 0 && !force) {
     stdout.writeln('Re-run with --force to overwrite existing files.');
   }
@@ -88,8 +99,13 @@ void _checkPubspec() {
     return;
   }
 
-  final content = pubspec.readAsStringSync();
-  if (content.contains('assets/i18n')) {
+  // Strip line comments before checking, so an entry that only appears in a
+  // commented-out line does not produce a false "already registered".
+  final isRegistered = pubspec.readAsLinesSync().any((line) {
+    final code = line.split('#').first;
+    return code.contains('assets/i18n');
+  });
+  if (isRegistered) {
     stdout.writeln('\n  ok  pubspec.yaml already registers assets/i18n/');
     return;
   }

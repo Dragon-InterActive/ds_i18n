@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/widgets.dart' show Locale;
 
 import 'i18n_manager.dart';
@@ -31,24 +30,24 @@ class I18n {
 /// Convenience helpers for switching locales at runtime.
 extension LocaleChange on I18nManager {
   /// Switches to the first supported locale (usually the default).
-  void changeToFirstLocale() => unawaited(changeLocale(supportedLocales.first));
+  Future<void> changeToFirstLocale() => changeLocale(supportedLocales.first);
 
   /// Cycles to the next supported locale.
-  void changeToNextLocale() {
+  Future<void> changeToNextLocale() {
     final currentIndex = supportedLocales.indexWhere(
       (locale) => locale.languageCode == currentLocale.languageCode,
     );
     final nextIndex = (currentIndex + 1) % supportedLocales.length;
-    unawaited(changeLocale(supportedLocales[nextIndex]));
+    return changeLocale(supportedLocales[nextIndex]);
   }
 
   /// Switches to a specific [languageCode] if it is supported,
   /// otherwise falls back to the first supported locale.
-  void changeToLocale(String languageCode) {
+  Future<void> changeToLocale(String languageCode) {
     final locale = supportedLocales.firstWhere(
       (l) => l.languageCode == languageCode,
       orElse: () => supportedLocales.first,
     );
-    unawaited(changeLocale(locale));
+    return changeLocale(locale);
   }
 }

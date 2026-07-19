@@ -25,6 +25,7 @@ class I18nManager {
   List<Locale> get supportedLocales => _config?.locales ?? [const Locale('en')];
 
   SharedPreferences? _prefs;
+  Future<void>? _initFuture;
 
   Future<void> initPrefs() async {
     _prefs ??= await SharedPreferences.getInstance();
@@ -49,11 +50,11 @@ class I18nManager {
         : TextDirection.ltr;
   }
 
-  Future<void> init({Locale? initialLocale}) async {
+  Future<void> _runInit({Locale? initialLocale}) async {
     // Load configuration first
     await _loadConfig();
 
-    if (initialLocale != null) {
+    if (initialLocale != null && _isLocaleSupported(initialLocale)) {
       _currentLocale = initialLocale;
     } else {
       final savedLocale = await getPrefs();
@@ -65,6 +66,14 @@ class I18nManager {
       }
     }
     await loadLocalTranslations();
+  }
+
+  /// Loads config and translations. Safe to call multiple times: the work runs
+  /// only once; concurrent or later calls await the same in-flight result.
+  /// Use [changeLocale] to switch language after init. Pass [force] to re-run.
+  Future<void> init({Locale? initialLocale, bool force = false}) {
+    if (force) _initFuture = null;
+    return _initFuture ??= _runInit(initialLocale: initialLocale);
   }
 
   // Load translations from local JSON file
@@ -110,6 +119,7 @@ class I18nManager {
 
   // Change locale and reload translations
   Future<void> changeLocale(Locale newLocale) async {
+    if (newLocale.languageCode == _currentLocale.languageCode) return;
     if (!_isLocaleSupported(newLocale)) return;
 
     _currentLocale = newLocale;
@@ -134,13 +144,16 @@ class I18nManager {
       return key;
     }
 
-    // Replace args in the translation
-    var translation = value;
-    if (args != null) {
-      args.forEach((argKey, argValue) {
-        translation = translation.replaceAll('{$argKey}', argValue.toString());
-      });
+    if (args == null || args.isEmpty) {
+      return value;
     }
-    return translation;
+
+    // Single pass: each {placeholder} is resolved exactly once against args.
+    // Inserted values are never re-scanned, and unknown placeholders are
+    // left intact so missing args stay visible instead of being mangled.
+    return value.replaceAllMapped(RegExp(r'\{([^{}]+)\}'), (match) {
+      final name = match.group(1)!;
+      return args.containsKey(name) ? args[name].toString() : match.group(0)!;
+    });
   }
 }
