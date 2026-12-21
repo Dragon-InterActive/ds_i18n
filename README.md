@@ -29,7 +29,8 @@ If you prefer to set things up by hand, the files are described below.
 
 - `supportedLocales`: array of 2-char language codes your app supports
 - `defaultLocale`: initial language
-- `fallbackLocale`: used when a translation file can't be loaded
+- `fallbackLocale`: used when a translation file can't be loaded, and for single keys that
+  are missing in the current language
 
 ```json
 {

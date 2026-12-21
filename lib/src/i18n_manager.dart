@@ -18,6 +18,10 @@ class I18nManager {
 
   // Map to store translations
   Map<String, dynamic> _translations = {};
+
+  // Translations of the fallback locale: used for keys missing in the current
+  // language file (same map as [_translations] when both are the same locale).
+  Map<String, dynamic> _fallbackTranslations = {};
   I18nConfig? _config;
 
   // Supported locales
@@ -76,22 +80,27 @@ class I18nManager {
     return _initFuture ??= _runInit(initialLocale: initialLocale);
   }
 
-  // Load translations from local JSON file
+  // Load translations from local JSON files: the current language and the
+  // fallback language. A key missing in the current language is looked up in
+  // the fallback language; a file that can't be loaded counts as empty.
   Future<void> loadLocalTranslations() async {
+    final currentCode = _currentLocale.languageCode;
+    final fallbackCode = _config?.fallbackLocale ?? 'en';
+    final current = await _loadFile(currentCode);
+    final fallback = fallbackCode == currentCode
+        ? current
+        : await _loadFile(fallbackCode);
+    _translations = current ?? fallback ?? {};
+    _fallbackTranslations = fallback ?? {};
+  }
+
+  // Parsed `assets/i18n/<code>.json`, or null when it is missing or invalid.
+  Future<Map<String, dynamic>?> _loadFile(String code) async {
     try {
-      final path = 'assets/i18n/${_currentLocale.languageCode}.json';
-      final jsonString = await rootBundle.loadString(path);
-      _translations = json.decode(jsonString) as Map<String, dynamic>;
+      final jsonString = await rootBundle.loadString('assets/i18n/$code.json');
+      return json.decode(jsonString) as Map<String, dynamic>;
     } catch (e) {
-      // Fallback to the configured fallback language
-      try {
-        final fallbackCode = _config?.fallbackLocale ?? 'en';
-        final fallbackPath = 'assets/i18n/$fallbackCode.json';
-        final fallbackJsonString = await rootBundle.loadString(fallbackPath);
-        _translations = json.decode(fallbackJsonString) as Map<String, dynamic>;
-      } catch (e) {
-        _translations = {};
-      }
+      return null;
     }
   }
 
@@ -127,20 +136,12 @@ class I18nManager {
     await loadLocalTranslations();
   }
 
-  // Get translation by key
+  // Get translation by key: current language, then the fallback language,
+  // then the key itself (so missing translations stay visible).
   String translate(String key, {Map<String, dynamic>? args}) {
-    // Split the key by dots to support nested objects
-    final keys = key.split('.');
-    dynamic value = _translations;
-
-    for (final k in keys) {
-      if (value is! Map<String, dynamic> || !value.containsKey(k)) {
-        return key;
-      }
-      value = value[k];
-    }
-
-    if (value is! String) {
+    final value =
+        _lookup(_translations, key) ?? _lookup(_fallbackTranslations, key);
+    if (value == null) {
       return key;
     }
 
@@ -155,5 +156,17 @@ class I18nManager {
       final name = match.group(1)!;
       return args.containsKey(name) ? args[name].toString() : match.group(0)!;
     });
+  }
+
+  // The string at [key] (dots for nested objects), or null.
+  static String? _lookup(Map<String, dynamic> translations, String key) {
+    dynamic value = translations;
+    for (final k in key.split('.')) {
+      if (value is! Map<String, dynamic> || !value.containsKey(k)) {
+        return null;
+      }
+      value = value[k];
+    }
+    return value is String ? value : null;
   }
 }

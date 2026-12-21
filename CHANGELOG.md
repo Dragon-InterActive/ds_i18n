@@ -1,3 +1,23 @@
+## 0.2.1
+
+### Fixed
+
+- A key that is missing in the current language file is now taken from the
+  `fallbackLocale` file instead of returning the key itself. Before, the
+  fallback language was only used when the whole file could not be loaded, so a
+  partly translated language showed raw keys. The key is still returned when it
+  is missing in both files.
+
+### Added
+
+- Unit tests for loading, fallback and locale switching (`test/`).
+
+### Changed
+
+- The example uses `package:material_ui` (Material moved out of the Flutter SDK in
+  Flutter 3.47) and therefore needs Flutter 3.47 or newer. The package itself still
+  works with Flutter 3.35.1 and newer.
+
 ## 0.2.0
 
 ### Changed

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ds_i18n/ds_i18n.dart';
 
 Future<void> main() async {
