@@ -96,4 +96,80 @@ void main() {
     expect(I18n.t('title'), 'Meine App');
     expect(I18n.t('onlyEnglish'), 'Only in English');
   });
+
+  group('regional locales', () {
+    final regional = {
+      'assets/i18n/config.json':
+          '{"supportedLocales": ["en", "pt_BR", "pt_PT", "de"], '
+          '"defaultLocale": "pt_BR", "fallbackLocale": "en"}',
+      'assets/i18n/en.json': '{"title": "en"}',
+      'assets/i18n/de.json': '{"title": "de"}',
+      'assets/i18n/pt_BR.json': '{"title": "pt_BR"}',
+      'assets/i18n/pt_PT.json': '{"title": "pt_PT"}',
+    };
+    final manager = I18nManager.instance;
+
+    Future<void> init({Locale? locale, Map<String, Object> saved = const {}}) {
+      SharedPreferences.setMockInitialValues(saved);
+      serveAssets(regional);
+      return manager.init(initialLocale: locale, force: true);
+    }
+
+    test('are exposed as proper locales', () async {
+      await init();
+      expect(manager.supportedLocales, const [
+        Locale('en'),
+        Locale('pt', 'BR'),
+        Locale('pt', 'PT'),
+        Locale('de'),
+      ]);
+    });
+
+    test('pick the best matching file', () async {
+      for (final (locale, title) in const [
+        (Locale('pt', 'PT'), 'pt_PT'),
+        (Locale('pt', 'BR'), 'pt_BR'),
+        (Locale('pt_PT'), 'pt_PT'),
+        (Locale('pt'), 'pt_BR'),
+        (Locale('de', 'AT'), 'de'),
+      ]) {
+        await init(locale: locale);
+        expect(I18n.t('title'), title, reason: '$locale');
+      }
+    });
+
+    test('are cycled through and found by code', () async {
+      await init(locale: const Locale('en'));
+      final seen = <String>[];
+      for (var i = 0; i < 4; i++) {
+        await manager.changeToNextLocale();
+        seen.add(I18n.t('title'));
+      }
+      expect(seen, ['pt_BR', 'pt_PT', 'de', 'en']);
+      await manager.changeToLocale('pt_PT');
+      expect(I18n.t('title'), 'pt_PT');
+      expect(await manager.getPrefs(), 'pt_PT');
+    });
+  });
+
+  test('of two quick changes the last one wins', () async {
+    await start('en', all);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMessageHandler('flutter/assets', (message) async {
+      final key = utf8.decode(message!.buffer.asUint8List());
+      if (key.endsWith('de.json')) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      final content = key.endsWith('fr.json') ? '{"title": "fr"}' : all[key];
+      if (content == null) return null;
+      return ByteData.sublistView(utf8.encode(content));
+    });
+    final first = I18nManager.instance.changeLocale(const Locale('de'));
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await I18nManager.instance.changeLocale(const Locale('fr'));
+    await first;
+    expect(I18n.t('title'), 'fr');
+    expect(await I18nManager.instance.getPrefs(), 'fr');
+  });
 }

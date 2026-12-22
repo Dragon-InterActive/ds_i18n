@@ -59,11 +59,14 @@ class I18nManager {
     await _loadConfig();
 
     if (initialLocale != null && _isLocaleSupported(initialLocale)) {
-      _currentLocale = initialLocale;
+      _currentLocale = _normalize(initialLocale);
     } else {
       final savedLocale = await getPrefs();
-      if (savedLocale != null && _isLocaleSupported(Locale(savedLocale))) {
-        _currentLocale = Locale(savedLocale);
+      final saved = savedLocale == null
+          ? null
+          : I18nConfig.parseLocale(savedLocale);
+      if (saved != null && _isLocaleSupported(saved)) {
+        _currentLocale = saved;
       } else {
         // Fallback to default locale
         _currentLocale = _config!.defaultLocaleObj;
@@ -75,21 +78,31 @@ class I18nManager {
   /// Loads config and translations. Safe to call multiple times: the work runs
   /// only once; concurrent or later calls await the same in-flight result.
   /// Use [changeLocale] to switch language after init. Pass [force] to re-run.
-  Future<void> init({Locale? initialLocale, bool force = false}) {
+  /// After a failure, the next call tries again.
+  Future<void> init({Locale? initialLocale, bool force = false}) async {
     if (force) _initFuture = null;
-    return _initFuture ??= _runInit(initialLocale: initialLocale);
+    final running = _initFuture ??= _runInit(initialLocale: initialLocale);
+    try {
+      await running;
+    } catch (_) {
+      if (identical(_initFuture, running)) _initFuture = null;
+      rethrow;
+    }
   }
 
   // Load translations from local JSON files: the current language and the
   // fallback language. A key missing in the current language is looked up in
   // the fallback language; a file that can't be loaded counts as empty.
   Future<void> loadLocalTranslations() async {
-    final currentCode = _currentLocale.languageCode;
+    final currentCode = _codeFor(_currentLocale);
     final fallbackCode = _config?.fallbackLocale ?? 'en';
     final current = await _loadFile(currentCode);
     final fallback = fallbackCode == currentCode
         ? current
         : await _loadFile(fallbackCode);
+    // The language was changed again while loading: that call loads its own
+    // files, and these must not replace them.
+    if (_codeFor(_currentLocale) != currentCode) return;
     _translations = current ?? fallback ?? {};
     _fallbackTranslations = fallback ?? {};
   }
@@ -122,18 +135,26 @@ class I18nManager {
   }
 
   // Is the given language supported?
-  bool _isLocaleSupported(Locale locale) {
-    return _config?.supportedLocales.contains(locale.languageCode) ?? false;
-  }
+  bool _isLocaleSupported(Locale locale) => _config?.match(locale) != null;
+
+  // The configured code, and thus the file name, used for [locale].
+  String _codeFor(Locale locale) =>
+      _config?.match(locale) ?? locale.languageCode;
+
+  // Also accepts Locale('pt_BR'), which carries the country in the wrong place.
+  static Locale _normalize(Locale locale) =>
+      I18nConfig.parseLocale(locale.toLanguageTag());
 
   // Change locale and reload translations
   Future<void> changeLocale(Locale newLocale) async {
-    if (newLocale.languageCode == _currentLocale.languageCode) return;
     if (!_isLocaleSupported(newLocale)) return;
+    final code = _codeFor(newLocale);
+    if (code == _codeFor(_currentLocale)) return;
 
-    _currentLocale = newLocale;
-    await savePrefs(newLocale.languageCode);
+    _currentLocale = _normalize(newLocale);
     await loadLocalTranslations();
+    // Do not save a language that has been replaced in the meantime.
+    if (_codeFor(_currentLocale) == code) await savePrefs(code);
   }
 
   // Get translation by key: current language, then the fallback language,

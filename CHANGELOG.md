@@ -1,3 +1,17 @@
+## 0.3.0
+
+### Added
+
+- Regional locale codes such as `pt_BR` or `zh_Hans` in `supportedLocales`.
+  Before, they were turned into an invalid `Locale('pt_BR')` and did not match
+  the device locale.
+
+### Fixed
+
+- Changing the language again while the previous change was still loading could
+  show, or save, the wrong language.
+- `init` returned the same error forever after it had failed once.
+
 ## 0.2.1
 
 ### Fixed
