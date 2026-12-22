@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart' show Locale;
 
+import 'i18n_config.dart';
 import 'i18n_manager.dart';
 
 /// Public entry point for translations.
@@ -34,20 +35,19 @@ extension LocaleChange on I18nManager {
 
   /// Cycles to the next supported locale.
   Future<void> changeToNextLocale() {
-    final currentIndex = supportedLocales.indexWhere(
-      (locale) => locale.languageCode == currentLocale.languageCode,
+    final locales = supportedLocales;
+    final currentIndex = config.supportedLocales.indexOf(
+      config.match(currentLocale) ?? '',
     );
-    final nextIndex = (currentIndex + 1) % supportedLocales.length;
-    return changeLocale(supportedLocales[nextIndex]);
+    return changeLocale(locales[(currentIndex + 1) % locales.length]);
   }
 
-  /// Switches to a specific [languageCode] if it is supported,
+  /// Switches to a specific [languageCode] (`de`, `pt_BR`) if it is supported,
   /// otherwise falls back to the first supported locale.
   Future<void> changeToLocale(String languageCode) {
-    final locale = supportedLocales.firstWhere(
-      (l) => l.languageCode == languageCode,
-      orElse: () => supportedLocales.first,
+    final code = config.match(I18nConfig.parseLocale(languageCode));
+    return changeLocale(
+      code == null ? supportedLocales.first : I18nConfig.parseLocale(code),
     );
-    return changeLocale(locale);
   }
 }

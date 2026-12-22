@@ -27,7 +27,10 @@ If you prefer to set things up by hand, the files are described below.
 
 ### `assets/i18n/config.json`
 
-- `supportedLocales`: array of 2-char language codes your app supports
+- `supportedLocales`: array of language codes your app supports, optionally with
+  a region or script (`en`, `pt_BR`, `zh_Hans`). The file has the same name:
+  `assets/i18n/pt_BR.json`. A locale that is not listed uses the plain language
+  (`de` for `de_AT`), then any variant of it (`pt_BR` for `pt`)
 - `defaultLocale`: initial language
 - `fallbackLocale`: used when a translation file can't be loaded, and for single keys that
   are missing in the current language
